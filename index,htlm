@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>のんびりスローライフ</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #7CFC00;
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+        }
+
+        /* --- UI Styles --- */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .panel {
+            background: rgba(255, 255, 240, 0.9);
+            border: 4px solid #D2B48C;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            pointer-events: auto;
+        }
+
+        /* お財布 */
+        #wallet {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            font-size: 22px;
+            color: #8B4513;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* 持ち物 */
+        #inventory-container {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 180px;
+        }
+        #inventory-title {
+            font-size: 14px;
+            color: #8B4513;
+            text-align: center;
+            margin: 0;
+        }
+        #inventory-slots {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            max-width: 300px;
+        }
+        .slot {
+            width: 50px;
+            height: 50px;
+            background: #FFF8DC;
+            border: 3px solid #DEB887;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 30px;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .slot:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .slot:active {
+            transform: scale(0.9);
+        }
+        .slot .count {
+            position: absolute;
+            bottom: -8px;
+            right: -8px;
+            background: #FF6347;
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 2px solid #FFF8DC;
+        }
+        .empty-text {
+            color: #A0522D;
+            font-size: 14px;
+            text-align: center;
+            width: 100%;
+            padding: 10px 0;
+        }
+
+        /* メッセージボックス */
+        #message-box {
+            position: absolute;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 30px;
+            font-size: 18px;
+            color: #555;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 10;
+        }
+
+        /* モバイル用コントローラー */
+        #mobile-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 30px;
+            align-items: center;
+            pointer-events: auto;
+        }
+        #dpad {
+            position: relative;
+            width: 130px;
+            height: 130px;
+            background: rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+        }
+        .dpad-btn {
+            position: absolute;
+            width: 44px;
+            height: 44px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            color: #333;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .dpad-btn:active { background: rgba(200, 200, 200, 0.9); }
+        #dpad-up { top: 5px; left: 43px; }
+        #dpad-down { bottom: 5px; left: 43px; }
+        #dpad-left { top: 43px; left: 5px; }
+        #dpad-right { top: 43px; right: 5px; }
+        
+        #btn-action {
+            width: 75px;
+            height: 75px;
+            background: #FF69B4;
+            border: 4px solid #FF1493;
+            border-radius: 50%;
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 5px 0 #C71585, 0 8px 10px rgba(0,0,0,0.3);
+            cursor: pointer;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+        }
+        #btn-action:active {
+            transform: translateY(5px);
+            box-shadow: 0 0 0 #C71585, 0 2px 5px rgba(0,0,0,0.3);
+        }
+        
+        @media (min-width: 768px) {
+            #mobile-controls { display: none; }
+        }
+        @media (max-width: 767px) {
+            #inventory-container { bottom: 170px; left: 10px; padding: 10px;}
+            .slot { width: 44px; height: 44px; font-size: 24px;}
+            #wallet { top: 10px; right: 10px; padding: 5px 15px; font-size: 18px;}
+            #message-box { bottom: auto; top: 80px; width: 80%; padding: 10px;}
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="ui-layer">
+    <div id="wallet" class="panel">💰 <span id="wallet-text">0</span> ベル</div>
+    
+    <div id="inventory-container" class="panel">
+        <p id="inventory-title">もちもの (タップで売却)</p>
+        <div id="inventory-slots"></div>
+    </div>
+
+    <div id="message-box" class="panel">メッセージ</div>
+
+    <div id="mobile-controls">
+        <div id="dpad">
+            <div class="dpad-btn" id="dpad-up">▲</div>
+            <div class="dpad-btn" id="dpad-down">▼</div>
+            <div class="dpad-btn" id="dpad-left">◀</div>
+            <div class="dpad-btn" id="dpad-right">▶</div>
+        </div>
+        <div id="btn-action">A</div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // --- ワールドとカメラ設定 ---
+    const WORLD_WIDTH = 2500;
+    const WORLD_HEIGHT = 2500;
+    let width, height;
+    const camera = { x: 0, y: 0 };
+
+    function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.scale(dpr, dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // --- 入力管理 ---
+    const keys = { w: false, a: false, s: false, d: false, space: false };
+    
+    window.addEventListener('keydown', e => {
+        if(e.key === 'w' || e.key === 'ArrowUp') keys.w = true;
+        if(e.key === 'a' || e.key === 'ArrowLeft') keys.a = true;
+        if(e.key === 's' || e.key === 'ArrowDown') keys.s = true;
+        if(e.key === 'd' || e.key === 'ArrowRight') keys.d = true;
+        if(e.key === ' ' || e.key === 'Enter') {
+            if(!keys.space) handleAction();
+            keys.space = true;
+        }
+    });
+    window.addEventListener('keyup', e => {
+        if(e.key === 'w' || e.key === 'ArrowUp') keys.w = false;
+        if(e.key === 'a' || e.key === 'ArrowLeft') keys.a = false;
+        if(e.key === 's' || e.key === 'ArrowDown') keys.s = false;
+        if(e.key === 'd' || e.key === 'ArrowRight') keys.d = false;
+        if(e.key === ' ' || e.key === 'Enter') keys.space = false;
+    });
+
+    const setupTouch = (id, key) => {
+        const el = document.getElementById(id);
+        if(!el) return;
+        el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; });
+        el.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+    };
+    setupTouch('dpad-up', 'w');
+    setupTouch('dpad-down', 's');
+    setupTouch('dpad-left', 'a');
+    setupTouch('dpad-right', 'd');
+
+    const actionBtn = document.getElementById('btn-action');
+    actionBtn.addEventListener('touchstart', (e) => { 
+        e.preventDefault(); 
+        handleAction(); 
+        keys.space = true; 
+    });
+    actionBtn.addEventListener('touchend', (e) => { e.preventDefault(); keys.space = false; });
+
+
+    // --- ゲームデータ ---
+    let inventory = {}; 
+    let bells = 0;
+
+    const player = {
+        type: 'player',
+        x: WORLD_WIDTH / 2, 
+        y: WORLD_HEIGHT / 2,
+        speed: 5,
+        dir: 'down',
+        walkTimer: 0
+    };
+
+    const objects = []; 
+    const groundItems = []; 
+    const particles = []; 
+    const grassSpots = []; 
+    const npcs = [];
+
+    const itemTypes = {
+        apple: { emoji: '🍎', name: 'リンゴ', price: 100 },
+        wood: { emoji: '🪵', name: 'もくざい', price: 50 },
+        stone: { emoji: '🪨', name: 'いし', price: 30 },
+        bell: { emoji: '💰', name: 'ベル', price: 100 }
+    };
+
+    const npcTemplates = [
+        { earType: 'rabbit', bodyColor: '#FFB6C1', skinColor: '#FFF', name: 'ウサギ' },
+        { earType: 'bear', bodyColor: '#4169E1', skinColor: '#CD853F', name: 'クマ' },
+        { earType: 'human', bodyColor: '#32CD32', skinColor: '#FFE4B5', name: '村人' }
+    ];
+
+    // --- 初期化 ---
+    function init() {
+        // 背景の草模様
+        for(let i=0; i<600; i++) {
+            grassSpots.push({
+                x: Math.random() * WORLD_WIDTH,
+                y: Math.random() * WORLD_HEIGHT,
+                size: 2 + Math.random() * 3
+            });
+        }
+
+        // オブジェクトの配置
+        const spawnObject = (type, count) => {
+            for(let i=0; i<count; i++) {
+                objects.push({
+                    type: type,
+                    x: 100 + Math.random() * (WORLD_WIDTH - 200),
+                    y: 100 + Math.random() * (WORLD_HEIGHT - 200),
+                    resources: type === 'house' ? 0 : (3 + Math.floor(Math.random() * 3)),
+                    shakeTimer: 0
+                });
+            }
+        };
+
+        spawnObject('house', 5);
+        spawnObject('tree', 40);
+        spawnObject('rock', 15);
+
+        // NPCの配置
+        for(let i=0; i<10; i++) {
+            let tmpl = npcTemplates[Math.floor(Math.random() * npcTemplates.length)];
+            npcs.push({
+                type: 'npc',
+                earType: tmpl.earType,
+                bodyColor: tmpl.bodyColor,
+                skinColor: tmpl.skinColor,
+                x: 100 + Math.random() * (WORLD_WIDTH - 200),
+                y: 100 + Math.random() * (WORLD_HEIGHT - 200),
+                speed: 1.5,
+                vx: 0, vy: 0,
+                dir: 'down',
+                walkTimer: 0,
+                state: 'idle',
+                stateTimer: Math.random() * 100,
+                isEating: false
+            });
+        }
+
+        updateUI();
+        showMessage("操作方法\n移動: 十字キー / WASD\nアクション: スペース / 右下ボタン\n\n広い村を探索してみよう！", 5000);
+    }
+
+    // --- ロジック ---
+    function update() {
+        // プレイヤーの移動
+        let dx = 0, dy = 0;
+        if (keys.w) { dy -= player.speed; player.dir = 'up'; }
+        if (keys.s) { dy += player.speed; player.dir = 'down'; }
+        if (keys.a) { dx -= player.speed; player.dir = 'left'; }
+        if (keys.d) { dx += player.speed; player.dir = 'right'; }
+
+        if (dx !== 0 || dy !== 0) {
+            player.walkTimer += 0.2;
+        } else {
+            player.walkTimer = 0;
+        }
+
+        let nextX = player.x + dx;
+        let nextY = player.y + dy;
+
+        // 衝突判定 (ワールド境界)
+        nextX = Math.max(20, Math.min(WORLD_WIDTH - 20, nextX));
+        nextY = Math.max(20, Math.min(WORLD_HEIGHT - 20, nextY));
+
+        // 衝突判定 (オブジェクト)
+        let canMoveX = !checkCollisions(nextX, player.y);
+        let canMoveY = !checkCollisions(player.x, nextY);
+
+        if (canMoveX) player.x = nextX;
+        if (canMoveY) player.y = nextY;
+
+        // NPCのAI更新
+        updateNPCs();
+
+        // アニメーションタイマー更新
+        objects.forEach(obj => { if(obj.shakeTimer > 0) obj.shakeTimer--; });
+
+        // アイテムのアニメーション
+        for (let item of groundItems) {
+            if (item.progress < 1) {
+                item.progress = Math.min(1, item.progress + 0.08);
+                item.x = item.startX + (item.targetX - item.startX) * item.progress;
+                let baseY = item.startY + (item.targetY - item.startY) * item.progress;
+                let arc = Math.sin(item.progress * Math.PI) * 40; 
+                item.y = baseY - arc;
+            } else {
+                item.hoverTimer += 0.05;
+            }
+        }
+
+        // パーティクル更新
+        for(let i=particles.length-1; i>=0; i--) {
+            let p = particles[i];
+            p.x += p.vx; p.y += p.vy;
+            p.life -= 0.05;
+            if(p.life <= 0) particles.splice(i, 1);
+        }
+    }
+
+    function updateNPCs() {
+        npcs.forEach(npc => {
+            npc.stateTimer--;
+            
+            if (npc.stateTimer <= 0) {
+                let r = Math.random();
+                if (r < 0.4) {
+                    npc.state = 'idle';
+                    npc.stateTimer = 60 + Math.random() * 100;
+                    npc.isEating = false;
+                    npc.vx = 0; npc.vy = 0;
+                } else if (r < 0.7) {
+                    npc.state = 'walk';
+                    npc.stateTimer = 60 + Math.random() * 120;
+                    let angle = Math.random() * Math.PI * 2;
+                    npc.vx = Math.cos(angle) * npc.speed;
+                    npc.vy = Math.sin(angle) * npc.speed;
+                    npc.isEating = false;
+                } else {
+                    npc.state = 'eat';
+                    npc.stateTimer = 100 + Math.random() * 60;
+                    npc.isEating = true;
+                    npc.vx = 0; npc.vy = 0;
+                }
+            }
+
+            if (npc.state === 'walk') {
+                let nx = npc.x + npc.vx;
+                let ny = npc.y + npc.vy;
+                
+                // 簡単な衝突回避（壁や物にぶつかったら止まる）
+                nx = Math.max(20, Math.min(WORLD_WIDTH - 20, nx));
+                ny = Math.max(20, Math.min(WORLD_HEIGHT - 20, ny));
+                if (!checkCollisions(nx, npc.y)) npc.x = nx;
+                if (!checkCollisions(npc.x, ny)) npc.y = ny;
+
+                if (Math.abs(npc.vx) > Math.abs(npc.vy)) {
+                    npc.dir = npc.vx > 0 ? 'right' : 'left';
+                } else {
+                    npc.dir = npc.vy > 0 ? 'down' : 'up';
+                }
+                npc.walkTimer += 0.15;
+            } else {
+                npc.walkTimer = 0;
+            }
+
+            // 食べている時のパーティクル
+            if (npc.isEating && Math.random() < 0.05) {
+                particles.push({
+                    x: npc.x + (npc.dir === 'left' ? -8 : (npc.dir === 'right' ? 8 : 0)),
+                    y: npc.y - 15,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: (Math.random() - 0.5) * 2,
+                    life: 1,
+                    color: '#FF6347',
+                    size: 2
+                });
+            }
+        });
+    }
+
+    // 当たり判定 (四角形同士)
+    function checkCollisions(testX, testY) {
+        const pRect = { left: testX - 10, right: testX + 10, top: testY - 10, bottom: testY };
+        
+        for (let obj of objects) {
+            let oRect = { left: 0, right: 0, top: 0, bottom: 0 };
+            if (obj.type === 'tree') {
+                oRect = { left: obj.x - 12, right: obj.x + 12, top: obj.y - 15, bottom: obj.y + 5 };
+            } else if (obj.type === 'rock') {
+                oRect = { left: obj.x - 20, right: obj.x + 20, top: obj.y - 15, bottom: obj.y + 5 };
+            } else if (obj.type === 'house') {
+                oRect = { left: obj.x - 55, right: obj.x + 55, top: obj.y - 30, bottom: obj.y + 10 };
+            }
+            
+            if (pRect.left < oRect.right && pRect.right > oRect.left &&
+                pRect.top < oRect.bottom && pRect.bottom > oRect.top) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // アクション処理
+    function handleAction() {
+        // 1. アイテムを拾う
+        for (let i = 0; i < groundItems.length; i++) {
+            let item = groundItems[i];
+            if(item.progress < 1) continue; 
+            if (Math.hypot(player.x - item.x, player.y - item.y) < 40) {
+                pickUpItem(item);
+                groundItems.splice(i, 1);
+                return;
+            }
+        }
+
+        // 2. オブジェクトを叩く/調べる
+        let reach = 40;
+        let targetX = player.x;
+        let targetY = player.y - 10;
+        if (player.dir === 'up') targetY -= reach;
+        if (player.dir === 'down') targetY += reach;
+        if (player.dir === 'left') targetX -= reach;
+        if (player.dir === 'right') targetX += reach;
+
+        let closestObj = null;
+        let minDist = Infinity;
+
+        for (let obj of objects) {
+            let objCenterY = obj.y - (obj.type === 'house' ? 20 : 10);
+            let dist = Math.hypot(targetX - obj.x, targetY - objCenterY);
+            if (dist < 50 && dist < minDist) {
+                minDist = dist;
+                closestObj = obj;
+            }
+        }
+
+        if (closestObj) interactWithObject(closestObj);
+    }
+
+    function interactWithObject(obj) {
+        if (obj.type === 'house') {
+            showMessage("コンコン…\nお出かけ中のようだ。");
+            return;
+        }
+
+        if (obj.resources > 0) {
+            obj.shakeTimer = 10;
+            obj.resources--;
+            
+            let pColor = obj.type === 'tree' ? '#228B22' : '#A9A9A9';
+            for(let i=0; i<5; i++) {
+                particles.push({
+                    x: obj.x + (Math.random() - 0.5) * 40,
+                    y: obj.y - 30 + (Math.random() - 0.5) * 40,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.5) * 4 - 2,
+                    life: 1,
+                    color: pColor,
+                    size: 4
+                });
+            }
+
+            let spawnType = null;
+            if (obj.type === 'tree') spawnType = Math.random() < 0.4 ? 'apple' : 'wood';
+            else if (obj.type === 'rock') spawnType = Math.random() < 0.4 ? 'bell' : 'stone';
+
+            if (spawnType) {
+                let angle = Math.random() * Math.PI * 2;
+                let dist = 40 + Math.random() * 30;
+                let startY = obj.y - 20;
+                groundItems.push({
+                    type: spawnType,
+                    startX: obj.x,
+                    startY: startY,
+                    targetX: obj.x + Math.cos(angle) * dist,
+                    targetY: startY + Math.sin(angle) * dist + 20,
+                    x: obj.x,
+                    y: startY,
+                    progress: 0,
+                    hoverTimer: Math.random() * 10
+                });
+            }
+        } else {
+            showMessage("もう何も出ないようだ…");
+        }
+    }
+
+    function pickUpItem(item) {
+        if (item.type === 'bell') {
+            bells += itemTypes.bell.price;
+            showMessage(`${itemTypes.bell.name} を拾った！\n+${itemTypes.bell.price} ベル`);
+        } else {
+            if (!inventory[item.type]) inventory[item.type] = 0;
+            inventory[item.type]++;
+            showMessage(`${itemTypes[item.type].name} を手に入れた！`);
+        }
+        updateUI();
+    }
+
+    function sellItem(type) {
+        if (inventory[type] > 0) {
+            inventory[type]--;
+            bells += itemTypes[type].price;
+            showMessage(`${itemTypes[type].name} を売って\n${itemTypes[type].price} ベル手に入れた！`);
+            updateUI();
+        }
+    }
+
+    // --- UI更新 ---
+    let msgTimeout;
+    function showMessage(text, duration = 2500) {
+        const msgBox = document.getElementById('message-box');
+        msgBox.innerHTML = text.replace(/\n/g, '<br>');
+        msgBox.style.opacity = 1;
+        clearTimeout(msgTimeout);
+        msgTimeout = setTimeout(() => { msgBox.style.opacity = 0; }, duration);
+    }
+
+    function updateUI() {
+        document.getElementById('wallet-text').innerText = bells;
+        const invPanel = document.getElementById('inventory-slots');
+        invPanel.innerHTML = '';
+        let hasItems = false;
+        for (let type in inventory) {
+            if (inventory[type] > 0) {
+                hasItems = true;
+                let slot = document.createElement('div');
+                slot.className = 'slot';
+                slot.innerText = itemTypes[type].emoji;
+                
+                let count = document.createElement('div');
+                count.className = 'count';
+                count.innerText = inventory[type];
+                slot.appendChild(count);
+                
+                slot.onclick = () => sellItem(type);
+                invPanel.appendChild(slot);
+            }
+        }
+        if(!hasItems) invPanel.innerHTML = '<div class="empty-text">からっぽ</div>';
+    }
+
+    // --- 描画ユーティリティ ---
+    function drawShadow(ctx, x, y, w) {
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.beginPath(); ctx.ellipse(x, y, w/2, w/4, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 角丸矩形描画（互換性担保）
+    function fillRoundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.arcTo(x + w, y, x + w, y + r, r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+        ctx.lineTo(x + r, y + h);
+        ctx.arcTo(x, y + h, x, y + h - r, r);
+        ctx.lineTo(x, y + r);
+        ctx.arcTo(x, y, x + r, y, r);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    // --- 各種描画関数 ---
+    function drawCharacter(ctx, x, y, dir, walkTimer, opts) {
+        drawShadow(ctx, x, y, 24);
+
+        const bodyColor = opts.bodyColor || '#4287f5';
+        const skinColor = opts.skinColor || '#ffcd94';
+        const earType = opts.earType || 'human'; 
+        const isEating = opts.isEating || false;
+
+        let bob = walkTimer > 0 ? Math.sin(walkTimer * Math.PI) * 2 : 0;
+        ctx.save();
+        ctx.translate(x, y + bob - 5);
+
+        if (dir === 'left') ctx.scale(-1, 1);
+
+        // 耳 (後ろ側)
+        if (earType === 'rabbit') {
+            ctx.fillStyle = skinColor;
+            ctx.beginPath(); ctx.ellipse(-5, -28, 3, 12, 0, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(5, -28, 3, 12, 0, 0, Math.PI*2); ctx.fill();
+        } else if (earType === 'bear') {
+            ctx.fillStyle = skinColor;
+            ctx.beginPath(); ctx.arc(-9, -22, 5, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(9, -22, 5, 0, Math.PI*2); ctx.fill();
+        }
+
+        // 足（後ろ）
+        let legSwing = walkTimer > 0 ? Math.sin(walkTimer * Math.PI * 2) * 6 : 0;
+        ctx.fillStyle = '#333';
+        ctx.beginPath(); ctx.arc(legSwing, 0, 4, 0, Math.PI*2); ctx.fill();
+        
+        // 体
+        ctx.fillStyle = bodyColor;
+        fillRoundRect(ctx, -10, -18, 20, 18, 6);
+
+        // 頭
+        ctx.fillStyle = skinColor;
+        ctx.beginPath(); ctx.arc(0, -20, 11, 0, Math.PI*2); ctx.fill();
+
+        // 目
+        ctx.fillStyle = '#000';
+        if (dir !== 'up') {
+            let eyeOffsetX = (dir === 'right' || dir === 'left') ? 4 : 0;
+            ctx.beginPath(); ctx.arc(-4 + eyeOffsetX, -22, 1.5, 0, Math.PI*2); ctx.fill();
+            if (dir !== 'right' && dir !== 'left') {
+                ctx.beginPath(); ctx.arc(4, -22, 1.5, 0, Math.PI*2); ctx.fill();
+            }
+        }
+
+        // 食べる
+        if (isEating && dir !== 'up') {
+            ctx.fillStyle = '#FF6347'; // 赤リンゴ
+            let handX = dir === 'down' ? 0 : 8;
+            let eatY = -12 + Math.sin(Date.now() / 150) * 2;
+            ctx.beginPath(); ctx.arc(handX, eatY, 4, 0, Math.PI*2); ctx.fill();
+        }
+
+        // 手・足（前）
+        ctx.fillStyle = skinColor;
+        ctx.beginPath(); ctx.arc(-legSwing, -10, 3, 0, Math.PI*2); ctx.fill();
+        
+        ctx.fillStyle = '#333';
+        ctx.beginPath(); ctx.arc(-legSwing, 0, 4, 0, Math.PI*2); ctx.fill();
+
+        ctx.restore();
+    }
+
+    function drawTree(ctx, x, y, shake) {
+        drawShadow(ctx, x, y, 40);
+        let offsetX = shake > 0 ? Math.sin(shake * 1.5) * 3 : 0;
+        
+        // 幹
+        ctx.fillStyle = '#8B4513';
+        ctx.fillRect(x - 8 + offsetX, y - 30, 16, 30);
+        
+        // 葉っぱ
+        ctx.fillStyle = '#228B22';
+        ctx.beginPath(); ctx.arc(x - 15 + offsetX, y - 45, 22, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 15 + offsetX, y - 45, 22, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + offsetX, y - 65, 25, 0, Math.PI*2); ctx.fill();
+    }
+
+    function drawRock(ctx, x, y, shake) {
+        drawShadow(ctx, x, y, 35);
+        let offsetX = shake > 0 ? Math.sin(shake * 1.5) * 2 : 0;
+        
+        ctx.fillStyle = '#808080';
+        ctx.beginPath(); ctx.ellipse(x + offsetX, y - 10, 22, 14, 0, 0, Math.PI*2); ctx.fill();
+        
+        ctx.fillStyle = '#A9A9A9';
+        ctx.beginPath(); ctx.ellipse(x - 4 + offsetX, y - 14, 8, 5, 0, 0, Math.PI*2); ctx.fill();
+    }
+
+    function drawHouse(ctx, x, y) {
+        drawShadow(ctx, x, y, 120);
+        
+        // 壁
+        ctx.fillStyle = '#F5DEB3'; 
+        ctx.fillRect(x - 50, y - 80, 100, 80);
+
+        // ドア
+        ctx.fillStyle = '#8B4513';
+        ctx.fillRect(x - 15, y - 30, 30, 30);
+        ctx.fillStyle = '#DAA520'; // ドアノブ
+        ctx.beginPath(); ctx.arc(x + 8, y - 15, 3, 0, Math.PI*2); ctx.fill();
+
+        // 屋根
+        ctx.fillStyle = '#CD5C5C';
+        ctx.beginPath();
+        ctx.moveTo(x - 60, y - 80);
+        ctx.lineTo(x, y - 120);
+        ctx.lineTo(x + 60, y - 80);
+        ctx.closePath();
+        ctx.fill();
+        
+        // 窓
+        ctx.fillStyle = '#ADD8E6';
+        ctx.fillRect(x - 40, y - 60, 20, 20);
+        ctx.fillRect(x + 20, y - 60, 20, 20);
+    }
+
+
+    // --- メイン描画 ---
+    function draw() {
+        // カメラの追従計算
+        camera.x = player.x - width / 2;
+        camera.y = player.y - height / 2;
+        camera.x = Math.max(0, Math.min(camera.x, WORLD_WIDTH - width));
+        camera.y = Math.max(0, Math.min(camera.y, WORLD_HEIGHT - height));
+
+        // 背景
+        ctx.fillStyle = '#7CFC00'; 
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.save();
+        ctx.translate(-camera.x, -camera.y);
+
+        // 草模様 (画面内のみ描画)
+        ctx.fillStyle = '#32CD32';
+        for(let spot of grassSpots) {
+            if(spot.x > camera.x - 10 && spot.x < camera.x + width + 10 &&
+               spot.y > camera.y - 10 && spot.y < camera.y + height + 10) {
+                ctx.beginPath(); ctx.arc(spot.x, spot.y, spot.size, 0, Math.PI*2); ctx.fill();
+            }
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // 描画順のソート（Y座標基準で奥から手前へ）
+        let renderList = [...objects, player, ...npcs, ...groundItems];
+        renderList.sort((a, b) => {
+            let yA = itemTypes[a.type] ? a.y + 10 : a.y;
+            let yB = itemTypes[b.type] ? b.y + 10 : b.y;
+            return yA - yB;
+        });
+
+        for (let entity of renderList) {
+            // 画面外のオブジェクトは描画をスキップ (カリング)
+            let margin = 150;
+            if (entity.x < camera.x - margin || entity.x > camera.x + width + margin ||
+                entity.y < camera.y - margin || entity.y > camera.y + height + margin) {
+                continue; 
+            }
+
+            if (entity === player) {
+                drawCharacter(ctx, player.x, player.y, player.dir, player.walkTimer, {
+                    earType: 'human', bodyColor: '#4287f5', skinColor: '#ffcd94'
+                });
+            } else if (entity.type === 'npc') {
+                drawCharacter(ctx, entity.x, entity.y, entity.dir, entity.walkTimer, {
+                    earType: entity.earType, bodyColor: entity.bodyColor, skinColor: entity.skinColor, isEating: entity.isEating
+                });
+            } else if (entity.type === 'tree') {
+                drawTree(ctx, entity.x, entity.y, entity.shakeTimer);
+            } else if (entity.type === 'rock') {
+                drawRock(ctx, entity.x, entity.y, entity.shakeTimer);
+            } else if (entity.type === 'house') {
+                drawHouse(ctx, entity.x, entity.y);
+            } else if (itemTypes[entity.type]) {
+                // 地面に落ちているアイテム
+                drawShadow(ctx, entity.x, entity.y + 15, 16);
+                let yOffset = entity.progress >= 1 ? Math.sin(entity.hoverTimer) * 4 : 0;
+                ctx.font = '24px Arial';
+                ctx.fillText(itemTypes[entity.type].emoji, entity.x, entity.y + yOffset);
+            }
+        }
+
+        // パーティクル
+        for(let p of particles) {
+            ctx.fillStyle = p.color;
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.size || 4, 0, Math.PI*2); ctx.fill();
+            ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+        
+        // 夕方/夜フィルター
+        const hour = new Date().getHours();
+        if (hour >= 17 && hour < 19) {
+            ctx.fillStyle = 'rgba(255, 140, 0, 0.15)'; 
+            ctx.fillRect(0, 0, width, height);
+        } else if (hour >= 19 || hour < 5) {
+            ctx.fillStyle = 'rgba(0, 10, 60, 0.35)'; 
+            ctx.fillRect(0, 0, width, height);
+        }
+    }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+
+    window.onload = () => {
+        init();
+        requestAnimationFrame(loop);
+    };
+
+</script>
+</body>
+</html>
